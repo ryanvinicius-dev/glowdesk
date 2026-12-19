@@ -1,3 +1,4 @@
+import { ProcedurePhotoUpload } from './components/ProcedurePhotoUpload';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Calendar,
@@ -10,7 +11,7 @@ import {
   MessageCircle,
   AlertTriangle,
   Globe,
-  Euro,
+  Coins,
   User,
   Phone,
   FileText,
@@ -26,25 +27,40 @@ import {
   Scissors,
   Image as ImageIcon,
   MapPin,
-  ExternalLink
+  ExternalLink,
+  Copy,
+  Check,
+  Store,
+  UserPlus,
+  LogIn,
+  ArrowLeft
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
+const CURRENCIES = {
+  EUR: { code: 'EUR', symbol: '€', label: 'EUR (€)' },
+  USD: { code: 'USD', symbol: '$', label: 'USD ($)' },
+  BRL: { code: 'BRL', symbol: 'R$', label: 'BRL (R$)' }
+};
+
 const TRANSLATIONS = {
   en: {
-    brandSubtitle: 'European Beauty & Lash Studio Management',
-    clientTab: 'Book Appointment',
-    adminTab: 'Studio Dashboard',
+    brandSubtitle: 'Beauty & Lash Studio SaaS Platform',
     defaultStudioName: 'GlowDesk Studio',
+    // Public Client Booking View
     heroTitle: 'Book Your Session',
     heroDesc:
       'Select your treatment, pick a green open day on the calendar, choose a time, and complete your GDPR form.',
+    studioNotFoundTitle: 'Studio Not Found',
+    studioNotFoundDesc:
+      'The booking link you opened does not match any active studio. Please double-check the link with your studio.',
+    createYourOwnStudioCta: 'Are you a studio owner? Create your GlowDesk page',
     openInMaps: 'Open Map',
     whatsappBtnLabel: 'WhatsApp',
     instagramBtnLabel: 'Instagram',
     facebookBtnLabel: 'Facebook',
     selectService: '1. Select Treatment',
-    noServicesConfigured: 'No treatments configured yet. Add treatments in the Studio Dashboard.',
+    noServicesConfigured: 'This studio has not published treatments yet. Please check back soon.',
     selectDateTime: '2. Calendar & Available Time',
     legendOpen: 'Open',
     legendSoldOut: 'Sold Out',
@@ -68,23 +84,47 @@ const TRANSLATIONS = {
     bookingSuccessDesc:
       'Your booking and GDPR health record have been securely encrypted and saved.',
     bookAnother: 'Book Another Appointment',
-    adminLoginTitle: 'Studio Owner Access',
-    adminLoginDesc:
-      'Sign in with your Supabase credentials to access encrypted client records.',
+    poweredBy: 'Powered by GlowDesk',
+    // Studio Portal (Auth: Sign In / Sign Up)
+    portalHeroBadge: 'For Beauty, Lash & Aesthetics Studios',
+    portalHeroTitle: 'Your Own Online Booking Link in Minutes',
+    portalHeroDesc:
+      'Create your studio account, customize treatments, prices, currency, calendar days, and share your exclusive booking link on Instagram and WhatsApp.',
+    tabSignIn: 'Studio Sign In',
+    tabSignUp: 'Create Studio Account',
     email: 'Studio Email',
-    password: 'Password',
-    signIn: 'Sign In to Dashboard',
-    signingIn: 'Authenticating...',
+    password: 'Password (min. 6 characters)',
+    newStudioNameLabel: 'Your Studio Name',
+    newStudioNamePlaceholder: 'e.g., Bella Lash & Beauty',
+    newSlugLabel: 'Your Exclusive Link Handle (Slug)',
+    newSlugPlaceholder: 'bella-lash',
+    newSlugHint: 'Your client link will be:',
+    signInBtn: 'Sign In to My Studio',
+    signingIn: 'Signing in...',
+    signUpBtn: 'Create My Studio & Open Dashboard',
+    signingUp: 'Creating studio...',
+    signUpCheckEmail:
+      'Account created! If email confirmation is active on Supabase, confirm your email and sign in.',
+    slugTakenError: 'This link handle is already in use. Please choose another one.',
+    // Studio Owner Dashboard
+    shareBoxTitle: 'Your Exclusive Client Booking Link',
+    shareBoxDesc:
+      'Share this link on Instagram bio or WhatsApp. Clients only see your studio and booking calendar.',
+    copyLinkBtn: 'Copy Client Link',
+    copiedBtn: 'Copied!',
+    openClientPageBtn: 'Preview Client Page',
     logout: 'Sign Out',
     totalRevenue: 'Projected Revenue',
     totalBookings: 'Total Bookings',
     gdprCompliance: 'GDPR Status',
     gdprActive: '100% Encrypted',
-    profileTitle: 'Studio Name, Location & Social Links',
+    profileTitle: 'Studio Identity, Link Handle, Currency & Social Links',
     profileDesc:
-      'Set your studio name, address or map link, WhatsApp contact, and Instagram or Facebook profile links.',
+      'Customize your studio name, public link handle, currency, address, and social contact buttons.',
     studioNameLabel: 'Studio Name',
     studioNamePlaceholder: 'e.g., Bella Lash & Beauty Studio',
+    slugEditLabel: 'Public Link Handle (Slug)',
+    currencyLabel: 'Currency',
     locationTextLabel: 'Studio Address / City',
     locationTextPlaceholder: 'e.g., Via Roma 12, Belvedere Marittimo',
     mapsUrlLabel: 'Google Maps Link (Optional)',
@@ -103,7 +143,7 @@ const TRANSLATIONS = {
       'Create treatments with name, price, description, and an optional photo URL.',
     serviceNameLabel: 'Treatment Name',
     serviceNamePlaceholder: 'e.g., Russian Volume Lashes',
-    servicePriceLabel: 'Price (€)',
+    servicePriceLabel: 'Price',
     serviceDurationLabel: 'Duration',
     servicePhotoLabel: 'Photo URL (Optional)',
     servicePhotoPlaceholder: 'https://... (leave empty if no photo)',
@@ -127,7 +167,7 @@ const TRANSLATIONS = {
     savingAvailability: 'Saving...',
     availabilitySaved: 'Schedule updated!',
     upcomingAppointments: 'Client Appointments & Anamnesis',
-    noBookings: 'No appointments booked yet. Share your public link to receive bookings!',
+    noBookings: 'No appointments booked yet. Share your client link above to receive bookings!',
     whatsappReminder: 'Send Reminder',
     cancelBooking: 'Cancel',
     cancellingBooking: 'Cancelling...',
@@ -139,19 +179,21 @@ const TRANSLATIONS = {
       `Hello ${name}! ✨ Confirming your ${service} appointment at ${studio} on ${date} at ${time}. Reply YES to confirm!`
   },
   it: {
-    brandSubtitle: 'Gestione Europea per Studi Estetici e Lash',
-    clientTab: 'Prenota Ora',
-    adminTab: 'Area Studio',
+    brandSubtitle: 'Piattaforma SaaS per Studi Estetici e Lash',
     defaultStudioName: 'GlowDesk Studio',
     heroTitle: 'Prenota il Tuo Trattamento',
     heroDesc:
       'Scegli il servizio, tocca un giorno verde sul calendario, seleziona l’orario e compila la scheda GDPR.',
+    studioNotFoundTitle: 'Studio Non Trovato',
+    studioNotFoundDesc:
+      'Il link aperto non corrisponde a nessuno studio attivo. Verifica il link direttamente con il tuo studio.',
+    createYourOwnStudioCta: 'Hai uno studio estetico? Crea la tua pagina GlowDesk',
     openInMaps: 'Apri Mappa',
     whatsappBtnLabel: 'WhatsApp',
     instagramBtnLabel: 'Instagram',
     facebookBtnLabel: 'Facebook',
     selectService: '1. Scegli il Trattamento',
-    noServicesConfigured: 'Nessun trattamento configurato. Aggiungili nell’Area Studio.',
+    noServicesConfigured: 'Questo studio non ha ancora pubblicato trattamenti. Riprova a breve.',
     selectDateTime: '2. Calendario e Orario Disponibile',
     legendOpen: 'Aperto',
     legendSoldOut: 'Esaurito',
@@ -175,23 +217,45 @@ const TRANSLATIONS = {
     bookingSuccessDesc:
       'La tua prenotazione e la scheda GDPR sono state salvate in sicurezza.',
     bookAnother: 'Nuova Prenotazione',
-    adminLoginTitle: 'Accesso Titolare Studio',
-    adminLoginDesc:
-      'Accedi con le tue credenziali per visualizzare le schede clienti protette.',
+    poweredBy: 'Gestito con GlowDesk',
+    portalHeroBadge: 'Per Studi Estetici, Lash e Bellezza',
+    portalHeroTitle: 'Il Tuo Link di Prenotazione Online in Pochi Minuti',
+    portalHeroDesc:
+      'Crea l’account del tuo studio, imposta trattamenti, prezzi, valuta e calendario, e condividi il tuo link esclusivo su Instagram e WhatsApp.',
+    tabSignIn: 'Accedi allo Studio',
+    tabSignUp: 'Registra Nuovo Studio',
     email: 'Email dello Studio',
-    password: 'Password',
-    signIn: 'Accedi alla Dashboard',
+    password: 'Password (min. 6 caratteri)',
+    newStudioNameLabel: 'Nome del Tuo Studio',
+    newStudioNamePlaceholder: 'Es: Studio Lash & Beauty Giulia',
+    newSlugLabel: 'Identificativo del Link (Slug)',
+    newSlugPlaceholder: 'studio-giulia',
+    newSlugHint: 'Il link per le tue clienti sarà:',
+    signInBtn: 'Accedi al Mio Studio',
     signingIn: 'Accesso in corso...',
+    signUpBtn: 'Crea il Mio Studio e Apri Dashboard',
+    signingUp: 'Creazione studio...',
+    signUpCheckEmail:
+      'Account creato! Se la conferma email è attiva su Supabase, conferma l’email e accedi.',
+    slugTakenError: 'Questo identificativo link è già in uso. Scegline un altro.',
+    shareBoxTitle: 'Il Tuo Link Esclusivo per le Clienti',
+    shareBoxDesc:
+      'Condividi questo link nella bio di Instagram o su WhatsApp. Le clienti vedranno solo il tuo studio e il tuo calendario.',
+    copyLinkBtn: 'Copia Link Clienti',
+    copiedBtn: 'Copiato!',
+    openClientPageBtn: 'Anteprima Pagina Clienti',
     logout: 'Esci',
     totalRevenue: 'Incasso Previsto',
     totalBookings: 'Prenotazioni Totali',
     gdprCompliance: 'Conformità GDPR',
     gdprActive: '100% Protetto',
-    profileTitle: 'Nome Studio, Posizione e Social',
+    profileTitle: 'Identità Studio, Link, Valuta e Social',
     profileDesc:
-      'Imposta il nome dello studio, indirizzo o link mappa, contatto WhatsApp e link di Instagram o Facebook.',
+      'Personalizza nome studio, identificativo link, valuta, indirizzo e pulsanti di contatto.',
     studioNameLabel: 'Nome dello Studio',
     studioNamePlaceholder: 'Es: Studio Estetica & Lash Giulia',
+    slugEditLabel: 'Identificativo Link (Slug)',
+    currencyLabel: 'Valuta',
     locationTextLabel: 'Indirizzo / Città dello Studio',
     locationTextPlaceholder: 'Es: Via Roma 12, Belvedere Marittimo',
     mapsUrlLabel: 'Link Google Maps (Opzionale)',
@@ -210,7 +274,7 @@ const TRANSLATIONS = {
       'Crea i trattamenti con nome, prezzo, descrizione e foto opzionale.',
     serviceNameLabel: 'Nome Trattamento',
     serviceNamePlaceholder: 'Es: Volume Russo Ciglia',
-    servicePriceLabel: 'Prezzo (€)',
+    servicePriceLabel: 'Prezzo',
     serviceDurationLabel: 'Durata',
     servicePhotoLabel: 'URL Foto (Opzionale)',
     servicePhotoPlaceholder: 'https://... (lascia vuoto se senza foto)',
@@ -234,7 +298,7 @@ const TRANSLATIONS = {
     savingAvailability: 'Salvataggio...',
     availabilitySaved: 'Disponibilità aggiornata!',
     upcomingAppointments: 'Appuntamenti e Schede Anamnesi',
-    noBookings: 'Nessuna prenotazione trovata. Condividi il tuo link pubblico per iniziare!',
+    noBookings: 'Nessuna prenotazione trovata. Condividi il tuo link clienti qui sopra!',
     whatsappReminder: 'Invia Promemoria',
     cancelBooking: 'Annulla',
     cancellingBooking: 'Annullamento...',
@@ -246,19 +310,21 @@ const TRANSLATIONS = {
       `Ciao ${name}! ✨ Ti ricordiamo il tuo appuntamento per ${service} presso ${studio} il ${date} alle ${time}. Rispondi SÌ per confermare!`
   },
   pt: {
-    brandSubtitle: 'Gestão Europeia para Estúdios de Beleza & Lash',
-    clientTab: 'Agendar Horário',
-    adminTab: 'Painel do Estúdio',
+    brandSubtitle: 'Plataforma SaaS para Estúdios de Beleza & Lash',
     defaultStudioName: 'GlowDesk Studio',
     heroTitle: 'Agende Sua Sessão',
     heroDesc:
       'Escolha o procedimento, toque em um dia verde no calendário, escolha o horário e preencha a ficha GDPR.',
+    studioNotFoundTitle: 'Estúdio Não Encontrado',
+    studioNotFoundDesc:
+      'O link acessado não corresponde a nenhum estúdio ativo. Confirme o link diretamente com o estúdio.',
+    createYourOwnStudioCta: 'Tem um estúdio? Crie sua página no GlowDesk',
     openInMaps: 'Ver no Mapa',
     whatsappBtnLabel: 'WhatsApp',
     instagramBtnLabel: 'Instagram',
     facebookBtnLabel: 'Facebook',
     selectService: '1. Escolha o Procedimento',
-    noServicesConfigured: 'Nenhum procedimento cadastrado ainda. Cadastre no Painel do Estúdio.',
+    noServicesConfigured: 'Este estúdio ainda não publicou procedimentos. Volte em breve.',
     selectDateTime: '2. Calendário e Horário Disponível',
     legendOpen: 'Aberto',
     legendSoldOut: 'Esgotado',
@@ -282,23 +348,45 @@ const TRANSLATIONS = {
     bookingSuccessDesc:
       'Seu horário e ficha de saúde GDPR foram criptografados e salvos com sucesso.',
     bookAnother: 'Fazer Novo Agendamento',
-    adminLoginTitle: 'Acesso da Profissional',
-    adminLoginDesc:
-      'Entre com seu e-mail e senha cadastrados para acessar os dados protegidos.',
+    poweredBy: 'Feito com GlowDesk',
+    portalHeroBadge: 'Para Estúdios de Cílios, Estética e Beleza',
+    portalHeroTitle: 'Seu Link Próprio de Agendamento em Poucos Minutos',
+    portalHeroDesc:
+      'Crie a conta do seu estúdio, configure procedimentos, valores, moeda e calendário, e compartilhe seu link exclusivo no Instagram e WhatsApp.',
+    tabSignIn: 'Entrar no Meu Estúdio',
+    tabSignUp: 'Cadastrar Novo Estúdio',
     email: 'E-mail do Estúdio',
-    password: 'Senha',
-    signIn: 'Entrar no Painel',
-    signingIn: 'Autenticando...',
+    password: 'Senha (mínimo 6 caracteres)',
+    newStudioNameLabel: 'Nome do Seu Estúdio',
+    newStudioNamePlaceholder: 'Ex: Studio Lash & Beleza',
+    newSlugLabel: 'Identificador do Seu Link (Slug)',
+    newSlugPlaceholder: 'studio-lash',
+    newSlugHint: 'O link para suas clientes será:',
+    signInBtn: 'Entrar no Painel do Estúdio',
+    signingIn: 'Entrando...',
+    signUpBtn: 'Criar Meu Estúdio e Abrir Painel',
+    signingUp: 'Criando estúdio...',
+    signUpCheckEmail:
+      'Conta criada! Se a confirmação de e-mail estiver ativa no Supabase, confirme seu e-mail e faça login.',
+    slugTakenError: 'Esse identificador de link já está em uso. Escolha outro.',
+    shareBoxTitle: 'Seu Link Exclusivo para Clientes',
+    shareBoxDesc:
+      'Coloque este link na bio do Instagram ou envie no WhatsApp. Suas clientes veem apenas o seu estúdio e sua agenda.',
+    copyLinkBtn: 'Copiar Link para Clientes',
+    copiedBtn: 'Link Copiado!',
+    openClientPageBtn: 'Abrir Página da Cliente',
     logout: 'Sair',
     totalRevenue: 'Faturamento Previsto',
     totalBookings: 'Total de Agendamentos',
     gdprCompliance: 'Status GDPR',
     gdprActive: '100% Protegido',
-    profileTitle: 'Nome do Estúdio, Localização & Redes Sociais',
+    profileTitle: 'Identidade do Estúdio, Link, Moeda & Redes Sociais',
     profileDesc:
-      'Defina o nome do estúdio, endereço ou link do mapa, WhatsApp de contato e links do Instagram ou Facebook.',
+      'Personalize nome do estúdio, identificador do link, moeda, endereço e botões de contato.',
     studioNameLabel: 'Nome do Estúdio',
     studioNamePlaceholder: 'Ex: Studio Lash & Beleza',
+    slugEditLabel: 'Identificador do Link (Slug)',
+    currencyLabel: 'Moeda',
     locationTextLabel: 'Endereço / Cidade do Estúdio',
     locationTextPlaceholder: 'Ex: Via Roma 12, Belvedere Marittimo',
     mapsUrlLabel: 'Link do Mapa (Opcional)',
@@ -317,7 +405,7 @@ const TRANSLATIONS = {
       'Crie os procedimentos com nome, valor, descrição e foto opcional.',
     serviceNameLabel: 'Nome do Procedimento',
     serviceNamePlaceholder: 'Ex: Volume Brasileiro Cílios',
-    servicePriceLabel: 'Valor (€)',
+    servicePriceLabel: 'Valor',
     serviceDurationLabel: 'Duração',
     servicePhotoLabel: 'Link da Foto (Opcional)',
     servicePhotoPlaceholder: 'https://... (deixe vazio se não quiser foto)',
@@ -341,7 +429,7 @@ const TRANSLATIONS = {
     savingAvailability: 'Salvando...',
     availabilitySaved: 'Disponibilidade salva!',
     upcomingAppointments: 'Agenda & Fichas de Anamnese',
-    noBookings: 'Nenhum agendamento encontrado ainda. Compartilhe seu link público!',
+    noBookings: 'Nenhum agendamento encontrado ainda. Compartilhe seu link acima!',
     whatsappReminder: 'Lembrete WhatsApp',
     cancelBooking: 'Cancelar',
     cancellingBooking: 'Cancelando...',
@@ -355,6 +443,16 @@ const TRANSLATIONS = {
 };
 
 const DEFAULT_TIME_SLOTS = ['09:30', '11:30', '14:00', '16:00', '18:00'];
+
+function slugify(value) {
+  return (value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
 
 function isValidTimeSlot(value) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -402,17 +500,34 @@ function normalizeSocialHref(rawValue) {
   return `https://${trimmed}`;
 }
 
+function getInitialStudioSlugFromUrl() {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  return slugify(params.get('studio') || '');
+}
+
 export default function App() {
   const [lang, setLang] = useState('en');
-  const [view, setView] = useState('client'); // 'client' | 'admin'
   const t = TRANSLATIONS[lang];
+
+  // URL mode: if ?studio=slug is present -> Public Client Booking Page
+  // Otherwise -> Studio Owner SaaS Portal (Sign In / Sign Up / Dashboard)
+  const [publicStudioSlug, setPublicStudioSlug] = useState(getInitialStudioSlugFromUrl);
+  const isClientPublicMode = Boolean(publicStudioSlug);
 
   const now = useMemo(() => new Date(), []);
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth());
 
-  // Studio Profile State (Name + Location + WhatsApp + Instagram + Facebook)
+  // Loaded Studio Record (either public studio by slug or logged-in owner's studio)
+  const [studioId, setStudioId] = useState(null);
+  const [loadingStudio, setLoadingStudio] = useState(true);
+  const [studioNotFound, setStudioNotFound] = useState(false);
+
+  // Studio Profile Fields
+  const [studioSlug, setStudioSlug] = useState('');
   const [studioName, setStudioName] = useState('');
+  const [currencyCode, setCurrencyCode] = useState('EUR');
   const [locationText, setLocationText] = useState('');
   const [mapsUrl, setMapsUrl] = useState('');
   const [whatsappUrl, setWhatsappUrl] = useState('');
@@ -420,8 +535,9 @@ export default function App() {
   const [facebookUrl, setFacebookUrl] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
 
-  // Services State (from Supabase)
+  // Services State
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [serviceNameInput, setServiceNameInput] = useState('');
@@ -452,15 +568,35 @@ export default function App() {
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [formError, setFormError] = useState('');
 
-  // Auth & Bookings State
+  // Auth & Sign-Up State (Studio Owner Portal)
   const [session, setSession] = useState(null);
+  const [authMode, setAuthMode] = useState('signin'); // 'signin' | 'signup'
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [signupStudioName, setSignupStudioName] = useState('');
+  const [signupSlug, setSignupSlug] = useState('');
+  const [signupCurrency, setSignupCurrency] = useState('EUR');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authInfo, setAuthInfo] = useState('');
+
+  // Bookings State
   const [bookings, setBookings] = useState([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [cancellingId, setCancellingId] = useState(null);
+
+  const activeCurrency = CURRENCIES[currencyCode] || CURRENCIES.EUR;
+  const currencySymbol = activeCurrency.symbol;
+
+  const formatMoney = (value) => {
+    const num = Number(value || 0);
+    return `${currencySymbol}${num.toFixed(2)}`;
+  };
+
+  const formatCompactMoney = (value) => {
+    const num = Number(value || 0);
+    return `${currencySymbol}${num}`;
+  };
 
   const selectedService = useMemo(() => {
     return services.find((s) => s.id === selectedServiceId) || services[0] || null;
@@ -468,114 +604,301 @@ export default function App() {
 
   const displayStudioName = studioName.trim() || t.defaultStudioName;
 
-  const loadStudioProfile = async () => {
-    const { data, error } = await supabase
-      .from('studio_profile')
-      .select('studio_name, location_text, maps_url, whatsapp_url, instagram_url, facebook_url')
-      .eq('id', 1)
-      .single();
+  const clientShareUrl = useMemo(() => {
+    if (typeof window === 'undefined' || !studioSlug) return '';
+    return `${window.location.origin}/?studio=${encodeURIComponent(studioSlug)}`;
+  }, [studioSlug]);
 
-    if (!error && data) {
-      setStudioName(data.studio_name || '');
-      setLocationText(data.location_text || '');
-      setMapsUrl(data.maps_url || '');
-      setWhatsappUrl(data.whatsapp_url || '');
-      setInstagramUrl(data.instagram_url || '');
-      setFacebookUrl(data.facebook_url || '');
+  const populateStudioState = (profile) => {
+    setStudioId(profile.id);
+    setStudioSlug(profile.slug || '');
+    setStudioName(profile.studio_name || '');
+    setCurrencyCode(profile.currency && CURRENCIES[profile.currency] ? profile.currency : 'EUR');
+    setLocationText(profile.location_text || '');
+    setMapsUrl(profile.maps_url || '');
+    setWhatsappUrl(profile.whatsapp_url || '');
+    setInstagramUrl(profile.instagram_url || '');
+    setFacebookUrl(profile.facebook_url || '');
+  };
+
+  const loadStudioResources = async (targetStudioId) => {
+    if (!targetStudioId) return;
+
+    const [servicesRes, availRes, bookingsRes] = await Promise.all([
+      supabase
+        .from('studio_services')
+        .select('*')
+        .eq('studio_id', targetStudioId)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('studio_availability')
+        .select('open_dates, time_slots')
+        .eq('studio_id', targetStudioId)
+        .maybeSingle(),
+      supabase
+        .from('bookings')
+        .select('*')
+        .eq('studio_id', targetStudioId)
+        .order('booking_date', { ascending: true })
+        .order('booking_time', { ascending: true })
+    ]);
+
+    if (!servicesRes.error && Array.isArray(servicesRes.data)) {
+      setServices(servicesRes.data);
+      setSelectedServiceId(servicesRes.data[0]?.id || '');
+    } else {
+      setServices([]);
+      setSelectedServiceId('');
+    }
+
+    if (!availRes.error && availRes.data) {
+      const sorted = Array.isArray(availRes.data.open_dates)
+        ? [...availRes.data.open_dates].sort((a, b) => a.localeCompare(b))
+        : [];
+      setOpenDates(sorted);
+      setAvailableSlots(
+        Array.isArray(availRes.data.time_slots) ? availRes.data.time_slots : DEFAULT_TIME_SLOTS
+      );
+    } else {
+      setOpenDates([]);
+      setAvailableSlots(DEFAULT_TIME_SLOTS);
+    }
+
+    if (!bookingsRes.error && Array.isArray(bookingsRes.data)) {
+      setBookings(bookingsRes.data);
+    } else {
+      setBookings([]);
     }
   };
 
-  const loadServices = async () => {
-    const { data, error } = await supabase
-      .from('studio_services')
-      .select('*')
-      .order('created_at', { ascending: true });
+  // Load Public Studio when ?studio=slug is in the URL
+  useEffect(() => {
+    if (!isClientPublicMode) return;
 
-    if (!error && Array.isArray(data)) {
-      setServices(data);
-      if (data.length > 0 && !data.some((item) => item.id === selectedServiceId)) {
-        setSelectedServiceId(data[0].id);
+    let cancelled = false;
+
+    const fetchPublicStudio = async () => {
+      setLoadingStudio(true);
+      setStudioNotFound(false);
+
+      const { data, error } = await supabase
+        .from('studio_profile')
+        .select('*')
+        .ilike('slug', publicStudioSlug)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (error || !data) {
+        setStudioNotFound(true);
+        setStudioId(null);
+        setLoadingStudio(false);
+        return;
       }
-    }
-  };
 
-  const loadAvailability = async () => {
-    const { data, error } = await supabase
-      .from('studio_availability')
-      .select('open_dates, time_slots')
-      .eq('id', 1)
-      .single();
-
-    if (!error && data) {
-      if (Array.isArray(data.open_dates)) {
-        const sorted = [...data.open_dates].sort((a, b) => a.localeCompare(b));
-        setOpenDates(sorted);
+      populateStudioState(data);
+      await loadStudioResources(data.id);
+      if (!cancelled) {
+        setLoadingStudio(false);
       }
-      setAvailableSlots(Array.isArray(data.time_slots) ? data.time_slots : DEFAULT_TIME_SLOTS);
-    }
-  };
+    };
 
-  const fetchBookings = async () => {
+    fetchPublicStudio();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isClientPublicMode, publicStudioSlug]);
+
+  // Listen to Auth Session for Studio Owner Portal
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      if (!isClientPublicMode && !session) {
+        setLoadingStudio(false);
+      }
+    });
+
+   const {
+  data: { subscription }
+} = supabase.auth.onAuthStateChange((event, nextSession) => {
+  if (event === 'TOKEN_REFRESHED') return;
+
+  setSession((prevSession) => {
+    const prevId = prevSession?.user?.id ?? null;
+    const nextId = nextSession?.user?.id ?? null;
+    return prevId === nextId ? prevSession : nextSession;
+  });
+});
+
+    return () => subscription.unsubscribe();
+  }, [isClientPublicMode]);
+
+  // Load or Create Studio Profile for Logged-in Owner
+  useEffect(() => {
+    if (isClientPublicMode) return;
+
+    if (!session?.user) {
+      setStudioId(null);
+      setLoadingStudio(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const ensureOwnerStudio = async () => {
+      setLoadingStudio(true);
+
+      const { data: existingProfile } = await supabase
+        .from('studio_profile')
+        .select('*')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (existingProfile) {
+        populateStudioState(existingProfile);
+        await loadStudioResources(existingProfile.id);
+        if (!cancelled) setLoadingStudio(false);
+        return;
+      }
+
+      // Create initial studio record for newly registered user
+      const metaName =
+        session.user.user_metadata?.studio_name ||
+        session.user.email?.split('@')[0] ||
+        'My Beauty Studio';
+      const baseSlug =
+        slugify(session.user.user_metadata?.slug || metaName) ||
+        `studio-${session.user.id.slice(0, 6)}`;
+      const metaCurrency = session.user.user_metadata?.currency || 'EUR';
+
+      let createdProfile = null;
+      const attemptSlugs = [baseSlug, `${baseSlug}-${Math.floor(100 + Math.random() * 900)}`];
+
+      for (const candidateSlug of attemptSlugs) {
+        const { data: inserted, error: insertErr } = await supabase
+          .from('studio_profile')
+          .insert([
+            {
+              user_id: session.user.id,
+              slug: candidateSlug,
+              studio_name: metaName,
+              currency: CURRENCIES[metaCurrency] ? metaCurrency : 'EUR'
+            }
+          ])
+          .select()
+          .single();
+
+        if (!insertErr && inserted) {
+          createdProfile = inserted;
+          break;
+        }
+      }
+
+      if (cancelled) return;
+
+      if (createdProfile) {
+        await supabase.from('studio_availability').upsert({
+          studio_id: createdProfile.id,
+          open_dates: [],
+          time_slots: DEFAULT_TIME_SLOTS,
+          updated_at: new Date().toISOString()
+        });
+
+        populateStudioState(createdProfile);
+        await loadStudioResources(createdProfile.id);
+      }
+
+      if (!cancelled) setLoadingStudio(false);
+    };
+
+    ensureOwnerStudio();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isClientPublicMode, session]);
+
+  const refreshAllData = async () => {
+    if (!studioId) return;
     setLoadingBookings(true);
-    const { data, error } = await supabase
-      .from('bookings')
+    const { data: profile } = await supabase
+      .from('studio_profile')
       .select('*')
-      .order('booking_date', { ascending: true })
-      .order('booking_time', { ascending: true });
-
-    if (!error && data) {
-      setBookings(data);
+      .eq('id', studioId)
+      .maybeSingle();
+    if (profile) {
+      populateStudioState(profile);
     }
+    await loadStudioResources(studioId);
     setLoadingBookings(false);
   };
 
-  useEffect(() => {
-    loadStudioProfile();
-    loadServices();
-    loadAvailability();
-    fetchBookings();
+  const handleCopyClientLink = async () => {
+    if (!clientShareUrl) return;
+    try {
+      await navigator.clipboard.writeText(clientShareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      window.prompt('Copy client link:', clientShareUrl);
+    }
+  };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-    });
-
-    const {
-      data: { subscription }
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
+  const handleSwitchToPortal = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('studio');
+    window.history.pushState({}, '', url.pathname);
+    setPublicStudioSlug('');
+    setStudioNotFound(false);
+    setBookingSuccess(false);
+  };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (!studioId) return;
+
     setSavingProfile(true);
     setProfileFeedback('');
 
-    const { error } = await supabase.from('studio_profile').upsert({
-      id: 1,
-      studio_name: studioName.trim() || null,
-      location_text: locationText.trim() || null,
-      maps_url: mapsUrl.trim() || null,
-      whatsapp_url: whatsappUrl.trim() || null,
-      instagram_url: instagramUrl.trim() || null,
-      facebook_url: facebookUrl.trim() || null,
-      updated_at: new Date().toISOString()
-    });
+    const cleanSlug = slugify(studioSlug) || `studio-${studioId}`;
+
+    const { error } = await supabase
+      .from('studio_profile')
+      .update({
+        studio_name: studioName.trim() || null,
+        slug: cleanSlug,
+        currency: currencyCode,
+        location_text: locationText.trim() || null,
+        maps_url: mapsUrl.trim() || null,
+        whatsapp_url: whatsappUrl.trim() || null,
+        instagram_url: instagramUrl.trim() || null,
+        facebook_url: facebookUrl.trim() || null,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', studioId);
 
     setSavingProfile(false);
 
     if (error) {
-      setProfileFeedback(`Erro: ${error.message}`);
+      if (error.message?.toLowerCase().includes('duplicate') || error.code === '23505') {
+        setProfileFeedback(t.slugTakenError);
+      } else {
+        setProfileFeedback(`Erro: ${error.message}`);
+      }
       return;
     }
 
+    setStudioSlug(cleanSlug);
     setProfileFeedback(t.profileSaved);
   };
 
   const handleAddService = async (e) => {
     e.preventDefault();
+    if (!studioId) return;
+
     setServiceError('');
     setServiceFeedback('');
 
@@ -596,6 +919,7 @@ export default function App() {
       .from('studio_services')
       .insert([
         {
+          studio_id: studioId,
           name: cleanName,
           description: cleanDesc || null,
           price: numericPrice,
@@ -737,15 +1061,20 @@ export default function App() {
   };
 
   const handleSaveAvailability = async () => {
+    if (!studioId) return;
+
     setSavingAvailability(true);
     setAvailabilityFeedback('');
 
-    const { error } = await supabase.from('studio_availability').upsert({
-      id: 1,
-      open_dates: openDates,
-      time_slots: availableSlots,
-      updated_at: new Date().toISOString()
-    });
+    const { error } = await supabase.from('studio_availability').upsert(
+      {
+        studio_id: studioId,
+        open_dates: openDates,
+        time_slots: availableSlots,
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: 'studio_id' }
+    );
 
     setSavingAvailability(false);
 
@@ -760,6 +1089,11 @@ export default function App() {
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
+
+    if (!studioId) {
+      setFormError(t.studioNotFoundDesc);
+      return;
+    }
 
     if (!selectedService) {
       setFormError(t.noServicesConfigured);
@@ -786,6 +1120,7 @@ export default function App() {
     const { data: existing, error: checkError } = await supabase
       .from('bookings')
       .select('id')
+      .eq('studio_id', studioId)
       .eq('booking_date', bookingDate)
       .eq('booking_time', bookingTime)
       .limit(1);
@@ -798,13 +1133,14 @@ export default function App() {
 
     if (existing && existing.length > 0) {
       setSubmitting(false);
-      await fetchBookings();
+      await loadStudioResources(studioId);
       setFormError(t.slotTakenError);
       return;
     }
 
     const { error } = await supabase.from('bookings').insert([
       {
+        studio_id: studioId,
         client_name: clientName.trim(),
         client_phone: clientPhone.trim(),
         service_name: selectedService.name,
@@ -819,12 +1155,11 @@ export default function App() {
     setSubmitting(false);
 
     if (error) {
-      console.error('Supabase insert error:', error);
       setFormError(`Error saving booking: ${error.message}`);
       return;
     }
 
-    await fetchBookings();
+    await loadStudioResources(studioId);
     setBookingSuccess(true);
     setClientName('');
     setClientPhone('+39 ');
@@ -842,20 +1177,67 @@ export default function App() {
     }
   };
 
-  const handleLogin = async (e) => {
+  const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthLoading(true);
     setAuthError('');
+    setAuthInfo('');
 
-    const { error } = await supabase.auth.signInWithPassword({
+    if (authMode === 'signin') {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: authEmail.trim(),
+        password: authPassword
+      });
+      setAuthLoading(false);
+      if (error) {
+        setAuthError(error.message);
+      }
+      return;
+    }
+
+    // Sign Up new studio owner
+    const cleanName = signupStudioName.trim();
+    const cleanSlug = slugify(signupSlug || cleanName);
+
+    if (!cleanName || !cleanSlug) {
+      setAuthLoading(false);
+      setAuthError('Please enter your studio name and link handle.');
+      return;
+    }
+
+    const { data: slugExists } = await supabase
+      .from('studio_profile')
+      .select('id')
+      .ilike('slug', cleanSlug)
+      .maybeSingle();
+
+    if (slugExists) {
+      setAuthLoading(false);
+      setAuthError(t.slugTakenError);
+      return;
+    }
+
+    const { data, error } = await supabase.auth.signUp({
       email: authEmail.trim(),
-      password: authPassword
+      password: authPassword,
+      options: {
+        data: {
+          studio_name: cleanName,
+          slug: cleanSlug,
+          currency: signupCurrency
+        }
+      }
     });
 
     setAuthLoading(false);
 
     if (error) {
       setAuthError(error.message);
+      return;
+    }
+
+    if (!data.session) {
+      setAuthInfo(t.signUpCheckEmail);
     }
   };
 
@@ -890,8 +1272,10 @@ export default function App() {
     Boolean(clientInstagramHref) ||
     Boolean(clientFacebookHref);
 
+  const previewOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://glowdesk.app';
+
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-800 font-sans">
+    <div className="min-h-screen bg-stone-50 text-stone-800 font-sans flex flex-col">
       <header className="bg-white border-b border-stone-200 sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -900,12 +1284,25 @@ export default function App() {
             </div>
             <div>
               <h1 className="font-bold text-lg tracking-tight text-stone-900 leading-none">
-                {displayStudioName}{' '}
-                <span className="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full ml-1">
-                  EU
-                </span>
+                {isClientPublicMode ? (
+                  <>
+                    {displayStudioName}{' '}
+                    <span className="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full ml-1">
+                      {currencyCode}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    GlowDesk{' '}
+                    <span className="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full ml-1">
+                      SaaS
+                    </span>
+                  </>
+                )}
               </h1>
-              <p className="text-xs text-stone-500 mt-0.5">{t.brandSubtitle}</p>
+              <p className="text-xs text-stone-500 mt-0.5">
+                {isClientPublicMode ? t.poweredBy : t.brandSubtitle}
+              </p>
             </div>
           </div>
 
@@ -926,474 +1323,597 @@ export default function App() {
                 </button>
               ))}
             </div>
-
-            <div className="flex bg-stone-100 rounded-lg p-1 text-xs font-medium">
-              <button
-                onClick={() => setView('client')}
-                className={`px-3 py-1.5 rounded-md transition ${
-                  view === 'client'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'text-stone-600 hover:text-stone-900'
-                }`}
-              >
-                {t.clientTab}
-              </button>
-              <button
-                onClick={() => setView('admin')}
-                className={`px-3 py-1.5 rounded-md transition flex items-center gap-1 ${
-                  view === 'admin'
-                    ? 'bg-stone-900 text-white shadow-xs'
-                    : 'text-stone-600 hover:text-stone-900'
-                }`}
-              >
-                <Lock className="w-3 h-3" />
-                {t.adminTab}
-              </button>
-            </div>
           </div>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        {view === 'client' ? (
-          <div className="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
-            <div className="bg-gradient-to-r from-rose-600 to-rose-500 px-6 py-7 text-white">
-              <p className="text-xs font-semibold uppercase tracking-wider text-rose-100 mb-1">
-                {displayStudioName}
-              </p>
-              <h2 className="text-2xl font-bold">{t.heroTitle}</h2>
-              <p className="text-rose-100 text-sm mt-1">{t.heroDesc}</p>
+      <main className="max-w-4xl w-full mx-auto px-4 py-8 flex-1">
+        {loadingStudio ? (
+          <div className="bg-white rounded-2xl border border-stone-200 p-12 text-center flex flex-col items-center justify-center gap-3">
+            <Loader2 className="w-7 h-7 animate-spin text-rose-600" />
+            <p className="text-sm text-stone-500">Loading...</p>
+          </div>
+        ) : isClientPublicMode ? (
+          /* =========================================================
+             PUBLIC CLIENT BOOKING VIEW (?studio=slug) — NO ADMIN BUTTONS
+             ========================================================= */
+          studioNotFound ? (
+            <div className="bg-white rounded-2xl border border-stone-200 p-10 text-center space-y-4 max-w-lg mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                <Store className="w-7 h-7" />
+              </div>
+              <h2 className="text-xl font-bold text-stone-900">{t.studioNotFoundTitle}</h2>
+              <p className="text-sm text-stone-500">{t.studioNotFoundDesc}</p>
+              <button
+                type="button"
+                onClick={handleSwitchToPortal}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 pt-2"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                {t.createYourOwnStudioCta}
+              </button>
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
+              <div className="bg-gradient-to-r from-rose-600 to-rose-500 px-6 py-7 text-white">
+                <p className="text-xs font-semibold uppercase tracking-wider text-rose-100 mb-1">
+                  {displayStudioName}
+                </p>
+                <h2 className="text-2xl font-bold">{t.heroTitle}</h2>
+                <p className="text-rose-100 text-sm mt-1">{t.heroDesc}</p>
 
-              {hasAnyStudioInfo && (
-                <div className="mt-5 pt-4 border-t border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  {locationText.trim() && (
-                    <div className="flex items-center gap-2 text-xs text-white/95">
-                      <MapPin className="w-4 h-4 shrink-0 text-rose-100" />
-                      <span>{locationText.trim()}</span>
-                      {clientMapsHref && (
+                {hasAnyStudioInfo && (
+                  <div className="mt-5 pt-4 border-t border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    {locationText.trim() && (
+                      <div className="flex items-center gap-2 text-xs text-white/95">
+                        <MapPin className="w-4 h-4 shrink-0 text-rose-100" />
+                        <span>{locationText.trim()}</span>
+                        {clientMapsHref && (
+                          <a
+                            href={clientMapsHref}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 underline font-semibold text-white hover:text-rose-100 ml-1"
+                          >
+                            {t.openInMaps}
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {clientWhatsAppHref && (
                         <a
-                          href={clientMapsHref}
+                          href={clientWhatsAppHref}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 underline font-semibold text-white hover:text-rose-100 ml-1"
+                          className="inline-flex items-center gap-1.5 bg-white text-stone-900 hover:bg-rose-50 text-xs font-semibold px-3 py-1.5 rounded-xl shadow-2xs transition"
                         >
-                          {t.openInMaps}
-                          <ExternalLink className="w-3 h-3" />
+                          <span aria-hidden="true">💬</span>
+                          {t.whatsappBtnLabel}
+                        </a>
+                      )}
+                      {clientInstagramHref && (
+                        <a
+                          href={clientInstagramHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 bg-white text-stone-900 hover:bg-rose-50 text-xs font-semibold px-3 py-1.5 rounded-xl shadow-2xs transition"
+                        >
+                          <span aria-hidden="true">📸</span>
+                          {t.instagramBtnLabel}
+                        </a>
+                      )}
+                      {clientFacebookHref && (
+                        <a
+                          href={clientFacebookHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 bg-white text-stone-900 hover:bg-rose-50 text-xs font-semibold px-3 py-1.5 rounded-xl shadow-2xs transition"
+                        >
+                          <span aria-hidden="true">📘</span>
+                          {t.facebookBtnLabel}
                         </a>
                       )}
                     </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {clientWhatsAppHref && (
-                      <a
-                        href={clientWhatsAppHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 bg-white text-stone-900 hover:bg-rose-50 text-xs font-semibold px-3 py-1.5 rounded-xl shadow-2xs transition"
-                      >
-                        <span aria-hidden="true">💬</span>
-                        {t.whatsappBtnLabel}
-                      </a>
-                    )}
-                    {clientInstagramHref && (
-                      <a
-                        href={clientInstagramHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 bg-white text-stone-900 hover:bg-rose-50 text-xs font-semibold px-3 py-1.5 rounded-xl shadow-2xs transition"
-                      >
-                        <span aria-hidden="true">📸</span>
-                        {t.instagramBtnLabel}
-                      </a>
-                    )}
-                    {clientFacebookHref && (
-                      <a
-                        href={clientFacebookHref}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 bg-white text-stone-900 hover:bg-rose-50 text-xs font-semibold px-3 py-1.5 rounded-xl shadow-2xs transition"
-                      >
-                        <span aria-hidden="true">📘</span>
-                        {t.facebookBtnLabel}
-                      </a>
-                    )}
                   </div>
-                </div>
-              )}
-            </div>
-
-            {bookingSuccess ? (
-              <div className="p-10 text-center space-y-4">
-                <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-9 h-9" />
-                </div>
-                <h3 className="text-xl font-bold text-stone-900">{t.bookingSuccessTitle}</h3>
-                <p className="text-stone-600 max-w-md mx-auto text-sm">{t.bookingSuccessDesc}</p>
-                <button
-                  onClick={() => setBookingSuccess(false)}
-                  className="mt-4 inline-flex items-center gap-2 bg-stone-900 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-stone-800 transition"
-                >
-                  {t.bookAnother}
-                </button>
+                )}
               </div>
-            ) : (
-              <form onSubmit={handleBookingSubmit} className="p-6 md:p-8 space-y-8">
-                <div>
-                  <label className="block text-sm font-semibold text-stone-900 mb-3">
-                    {t.selectService}
-                  </label>
 
-                  {services.length === 0 ? (
-                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-4 py-3 rounded-xl">
-                      {t.noServicesConfigured}
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {services.map((service) => {
-                        const active = selectedService?.id === service.id;
-                        return (
-                          <button
-                            type="button"
-                            key={service.id}
-                            onClick={() => setSelectedServiceId(service.id)}
-                            className={`text-left p-3.5 rounded-xl border-2 transition flex gap-3 items-start ${
-                              active
-                                ? 'border-rose-600 bg-rose-50/50'
-                                : 'border-stone-200 hover:border-stone-300'
-                            }`}
-                          >
-                            {service.image_url && (
-                              <img
-                                src={service.image_url}
-                                alt={service.name}
-                                className="w-16 h-16 rounded-lg object-cover shrink-0 border border-stone-200"
-                              />
-                            )}
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-2">
-                                <p className="font-semibold text-stone-900 text-sm leading-snug">
-                                  {service.name}
-                                </p>
-                                <span className="font-bold text-rose-600 text-sm shrink-0">
-                                  €{Number(service.price || 0)}
-                                </span>
-                              </div>
-                              {service.description && (
-                                <p className="text-xs text-stone-500 mt-1 line-clamp-2">
-                                  {service.description}
-                                </p>
-                              )}
-                              {service.duration && (
-                                <p className="text-[11px] text-stone-400 mt-1.5 flex items-center gap-1">
-                                  <Clock className="w-3 h-3" /> {service.duration}
-                                </p>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+              {bookingSuccess ? (
+                <div className="p-10 text-center space-y-4">
+                  <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-9 h-9" />
+                  </div>
+                  <h3 className="text-xl font-bold text-stone-900">{t.bookingSuccessTitle}</h3>
+                  <p className="text-stone-600 max-w-md mx-auto text-sm">{t.bookingSuccessDesc}</p>
+                  <button
+                    onClick={() => setBookingSuccess(false)}
+                    className="mt-4 inline-flex items-center gap-2 bg-stone-900 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-stone-800 transition"
+                  >
+                    {t.bookAnother}
+                  </button>
                 </div>
-
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="block text-sm font-semibold text-stone-900">
-                      {t.selectDateTime}
-                    </label>
-                    <div className="flex items-center gap-3 text-xs font-medium">
-                      <span className="inline-flex items-center gap-1.5 text-emerald-800">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        {t.legendOpen}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-amber-800">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                        {t.legendSoldOut}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-stone-500">
-                        <span className="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
-                        {t.legendClosed}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="border border-stone-200 rounded-2xl p-4 bg-stone-50/50 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={handlePrevMonth}
-                        className="p-2 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <span className="font-bold text-sm text-stone-900">{monthTitle}</span>
-                      <button
-                        type="button"
-                        onClick={handleNextMonth}
-                        className="p-2 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-stone-500">
-                      {t.daysShort.map((d) => (
-                        <div key={d} className="py-1">
-                          {d}
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-1.5">
-                      {monthCells.map((cell, index) => {
-                        if (!cell) {
-                          return <div key={`empty-${index}`} className="h-14 rounded-xl" />;
-                        }
-
-                        const open = openDates.includes(cell.dateKey);
-                        const soldOut = open && isDateSoldOut(cell.dateKey);
-                        const selected = bookingDate === cell.dateKey;
-                        const disabled = !open || soldOut;
-
-                        let dayClasses =
-                          'bg-white text-stone-400 border-stone-200 cursor-not-allowed';
-                        if (soldOut) {
-                          dayClasses =
-                            'bg-amber-50 text-amber-800 border-amber-300 cursor-not-allowed';
-                        } else if (open) {
-                          dayClasses = selected
-                            ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300'
-                            : 'bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200';
-                        }
-
-                        return (
-                          <button
-                            type="button"
-                            key={cell.dateKey}
-                            disabled={disabled}
-                            onClick={() => setBookingDate(cell.dateKey)}
-                            className={`h-14 rounded-xl border flex flex-col items-center justify-center transition ${dayClasses}`}
-                          >
-                            <span className="text-xs font-bold leading-none">{cell.day}</span>
-                            {soldOut && (
-                              <span className="text-[9px] font-bold uppercase mt-1 leading-none">
-                                {t.soldOutBadge}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
+              ) : (
+                <form onSubmit={handleBookingSubmit} className="p-6 md:p-8 space-y-8">
                   <div>
-                    {!bookingDate ? (
-                      <p className="text-xs text-stone-600 bg-stone-50 border border-stone-200 px-3.5 py-2.5 rounded-xl">
-                        {t.pickOpenDayHint}
-                      </p>
-                    ) : !isDateOpen ? (
-                      <p className="text-xs text-stone-600 bg-stone-100 border border-stone-200 px-3.5 py-2.5 rounded-xl">
-                        {t.dayClosed}
-                      </p>
-                    ) : selectedDateSoldOut ? (
-                      <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl">
-                        {t.daySoldOut}
-                      </p>
-                    ) : availableSlots.length === 0 ? (
-                      <p className="text-xs text-stone-500 bg-stone-50 border border-stone-200 px-3.5 py-2.5 rounded-xl">
-                        {t.noSlotsForDay}
+                    <label className="block text-sm font-semibold text-stone-900 mb-3">
+                      {t.selectService}
+                    </label>
+
+                    {services.length === 0 ? (
+                      <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-4 py-3 rounded-xl">
+                        {t.noServicesConfigured}
                       </p>
                     ) : (
-                      <div className="space-y-2">
-                        <p className="text-xs font-semibold text-stone-700">{bookingDate}</p>
-                        <div className="flex flex-wrap gap-2">
-                          {availableSlots.map((slot) => {
-                            const isBooked = bookedTimesForDate.has(slot);
-                            const isSelected = bookingTime === slot && !isBooked;
-                            return (
-                              <button
-                                type="button"
-                                key={slot}
-                                disabled={isBooked}
-                                onClick={() => setBookingTime(slot)}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
-                                  isBooked
-                                    ? 'bg-stone-100 text-stone-400 border-stone-200 line-through cursor-not-allowed'
-                                    : isSelected
-                                      ? 'bg-stone-900 text-white border-stone-900'
-                                      : 'bg-white text-stone-700 border-stone-300 hover:border-stone-400'
-                                }`}
-                              >
-                                {slot}
-                              </button>
-                            );
-                          })}
-                        </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {services.map((service) => {
+                          const active = selectedService?.id === service.id;
+                          return (
+                            <button
+                              type="button"
+                              key={service.id}
+                              onClick={() => setSelectedServiceId(service.id)}
+                              className={`text-left p-3.5 rounded-xl border-2 transition flex gap-3 items-start ${
+                                active
+                                  ? 'border-rose-600 bg-rose-50/50'
+                                  : 'border-stone-200 hover:border-stone-300'
+                              }`}
+                            >
+                              {service.image_url && (
+                                <img
+                                  src={service.image_url}
+                                  alt={service.name}
+                                  className="w-16 h-16 rounded-lg object-cover shrink-0 border border-stone-200"
+                                />
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="font-semibold text-stone-900 text-sm leading-snug">
+                                    {service.name}
+                                  </p>
+                                  <span className="font-bold text-rose-600 text-sm shrink-0">
+                                    {formatCompactMoney(service.price)}
+                                  </span>
+                                </div>
+                                {service.description && (
+                                  <p className="text-xs text-stone-500 mt-1 line-clamp-2">
+                                    {service.description}
+                                  </p>
+                                )}
+                                {service.duration && (
+                                  <p className="text-[11px] text-stone-400 mt-1.5 flex items-center gap-1">
+                                    <Clock className="w-3 h-3" /> {service.duration}
+                                  </p>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
-                </div>
 
-                <div className="space-y-4">
-                  <label className="block text-sm font-semibold text-stone-900">
-                    {t.yourDetails}
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="block text-sm font-semibold text-stone-900">
+                        {t.selectDateTime}
+                      </label>
+                      <div className="flex items-center gap-3 text-xs font-medium">
+                        <span className="inline-flex items-center gap-1.5 text-emerald-800">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                          {t.legendOpen}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-amber-800">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                          {t.legendSoldOut}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-stone-500">
+                          <span className="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
+                          {t.legendClosed}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="border border-stone-200 rounded-2xl p-4 bg-stone-50/50 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={handlePrevMonth}
+                          className="p-2 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="font-bold text-sm text-stone-900">{monthTitle}</span>
+                        <button
+                          type="button"
+                          onClick={handleNextMonth}
+                          className="p-2 rounded-lg bg-white border border-stone-200 hover:bg-stone-100 text-stone-700"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-stone-500">
+                        {t.daysShort.map((d) => (
+                          <div key={d} className="py-1">
+                            {d}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1.5">
+                        {monthCells.map((cell, index) => {
+                          if (!cell) {
+                            return <div key={`empty-${index}`} className="h-14 rounded-xl" />;
+                          }
+
+                          const open = openDates.includes(cell.dateKey);
+                          const soldOut = open && isDateSoldOut(cell.dateKey);
+                          const selected = bookingDate === cell.dateKey;
+                          const disabled = !open || soldOut;
+
+                          let dayClasses =
+                            'bg-white text-stone-400 border-stone-200 cursor-not-allowed';
+                          if (soldOut) {
+                            dayClasses =
+                              'bg-amber-50 text-amber-800 border-amber-300 cursor-not-allowed';
+                          } else if (open) {
+                            dayClasses = selected
+                              ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300'
+                              : 'bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200';
+                          }
+
+                          return (
+                            <button
+                              type="button"
+                              key={cell.dateKey}
+                              disabled={disabled}
+                              onClick={() => setBookingDate(cell.dateKey)}
+                              className={`h-14 rounded-xl border flex flex-col items-center justify-center transition ${dayClasses}`}
+                            >
+                              <span className="text-xs font-bold leading-none">{cell.day}</span>
+                              {soldOut && (
+                                <span className="text-[9px] font-bold uppercase mt-1 leading-none">
+                                  {t.soldOutBadge}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      {!bookingDate ? (
+                        <p className="text-xs text-stone-600 bg-stone-50 border border-stone-200 px-3.5 py-2.5 rounded-xl">
+                          {t.pickOpenDayHint}
+                        </p>
+                      ) : !isDateOpen ? (
+                        <p className="text-xs text-stone-600 bg-stone-100 border border-stone-200 px-3.5 py-2.5 rounded-xl">
+                          {t.dayClosed}
+                        </p>
+                      ) : selectedDateSoldOut ? (
+                        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl">
+                          {t.daySoldOut}
+                        </p>
+                      ) : availableSlots.length === 0 ? (
+                        <p className="text-xs text-stone-500 bg-stone-50 border border-stone-200 px-3.5 py-2.5 rounded-xl">
+                          {t.noSlotsForDay}
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold text-stone-700">{bookingDate}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {availableSlots.map((slot) => {
+                              const isBooked = bookedTimesForDate.has(slot);
+                              const isSelected = bookingTime === slot && !isBooked;
+                              return (
+                                <button
+                                  type="button"
+                                  key={slot}
+                                  disabled={isBooked}
+                                  onClick={() => setBookingTime(slot)}
+                                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+                                    isBooked
+                                      ? 'bg-stone-100 text-stone-400 border-stone-200 line-through cursor-not-allowed'
+                                      : isSelected
+                                        ? 'bg-stone-900 text-white border-stone-900'
+                                        : 'bg-white text-stone-700 border-stone-300 hover:border-stone-400'
+                                  }`}
+                                >
+                                  {slot}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <label className="block text-sm font-semibold text-stone-900">
+                      {t.yourDetails}
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-stone-600 mb-1">
+                          {t.fullName} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Giulia Rossi"
+                          value={clientName}
+                          onChange={(e) => setClientName(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-stone-600 mb-1">
+                          {t.phone} *
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          placeholder="+39 333 1234567"
+                          value={clientPhone}
+                          onChange={(e) => setClientPhone(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                      </div>
+                    </div>
+
                     <div>
                       <label className="block text-xs font-medium text-stone-600 mb-1">
-                        {t.fullName} *
+                        {t.allergiesLabel}
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder={t.allergiesPlaceholder}
+                        value={allergies}
+                        onChange={(e) => setAllergies(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      />
+                    </div>
+
+                    <label className="flex items-start gap-3 p-4 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={gdprAccepted}
+                        onChange={(e) => setGdprAccepted(e.target.checked)}
+                        className="mt-1 rounded text-rose-600 focus:ring-rose-500"
+                      />
+                      <span className="text-xs text-stone-600 leading-relaxed flex items-start gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        {t.gdprText}
+                      </span>
+                    </label>
+                  </div>
+
+                  {formError && (
+                    <p className="text-xs text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+                      {formError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={
+                      submitting ||
+                      !selectedService ||
+                      !isDateOpen ||
+                      selectedDateSoldOut ||
+                      !bookingTime
+                    }
+                    className="w-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        {t.submitting}
+                      </>
+                    ) : (
+                      <>
+                        <Calendar className="w-4 h-4" />
+                        {t.confirmBooking}
+                        {selectedService ? ` — ${formatCompactMoney(selectedService.price)}` : ''}
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
+          )
+        ) : !session ? (
+          /* =========================================================
+             STUDIO OWNER PORTAL (ROOT URL): SIGN IN OR REGISTER STUDIO
+             ========================================================= */
+          <div className="space-y-8">
+            <div className="bg-gradient-to-r from-stone-900 to-stone-800 rounded-2xl p-7 text-white shadow-sm">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-rose-600/20 text-rose-200 border border-rose-500/30 px-3 py-1 rounded-full">
+                <Store className="w-3.5 h-3.5" />
+                {t.portalHeroBadge}
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold mt-3">{t.portalHeroTitle}</h2>
+              <p className="text-stone-300 text-sm mt-2 max-w-2xl">{t.portalHeroDesc}</p>
+            </div>
+
+            <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
+              <div className="grid grid-cols-2 border-b border-stone-200 bg-stone-50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('signin');
+                    setAuthError('');
+                    setAuthInfo('');
+                  }}
+                  className={`py-3.5 text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                    authMode === 'signin'
+                      ? 'bg-white text-stone-900 border-b-2 border-rose-600'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  <LogIn className="w-4 h-4" />
+                  {t.tabSignIn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('signup');
+                    setAuthError('');
+                    setAuthInfo('');
+                  }}
+                  className={`py-3.5 text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                    authMode === 'signup'
+                      ? 'bg-white text-stone-900 border-b-2 border-rose-600'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  <UserPlus className="w-4 h-4" />
+                  {t.tabSignUp}
+                </button>
+              </div>
+
+              <form onSubmit={handleAuthSubmit} className="p-6 sm:p-8 space-y-4">
+                {authMode === 'signup' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 mb-1">
+                        {t.newStudioNameLabel} *
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="Giulia Rossi"
-                        value={clientName}
-                        onChange={(e) => setClientName(e.target.value)}
+                        value={signupStudioName}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSignupStudioName(val);
+                          setSignupSlug(slugify(val));
+                        }}
+                        placeholder={t.newStudioNamePlaceholder}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-stone-600 mb-1">
-                        {t.phone} *
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        placeholder="+39 333 1234567"
-                        value={clientPhone}
-                        onChange={(e) => setClientPhone(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
-                      />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                          {t.newSlugLabel} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={signupSlug}
+                          onChange={(e) => setSignupSlug(slugify(e.target.value))}
+                          placeholder={t.newSlugPlaceholder}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-stone-700 mb-1">
+                          {t.currencyLabel}
+                        </label>
+                        <select
+                          value={signupCurrency}
+                          onChange={(e) => setSignupCurrency(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        >
+                          {Object.values(CURRENCIES).map((curr) => (
+                            <option key={curr.code} value={curr.code}>
+                              {curr.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-stone-600 mb-1">
-                      {t.allergiesLabel}
-                    </label>
-                    <textarea
-                      rows={2}
-                      placeholder={t.allergiesPlaceholder}
-                      value={allergies}
-                      onChange={(e) => setAllergies(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
-                    />
-                  </div>
+                    <p className="text-[11px] text-stone-500 bg-stone-50 border border-stone-200 px-3 py-2 rounded-lg break-all">
+                      {t.newSlugHint}{' '}
+                      <strong className="text-stone-800">
+                        {previewOrigin}/?studio={signupSlug || 'your-studio'}
+                      </strong>
+                    </p>
+                  </>
+                )}
 
-                  <label className="flex items-start gap-3 p-4 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={gdprAccepted}
-                      onChange={(e) => setGdprAccepted(e.target.checked)}
-                      className="mt-1 rounded text-rose-600 focus:ring-rose-500"
-                    />
-                    <span className="text-xs text-stone-600 leading-relaxed flex items-start gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      {t.gdprText}
-                    </span>
-                  </label>
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">{t.email} *</label>
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="studio@email.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900"
+                  />
                 </div>
 
-                {formError && (
+                <div>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">
+                    {t.password} *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900"
+                  />
+                </div>
+
+                {authError && (
                   <p className="text-xs text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
-                    {formError}
+                    {authError}
+                  </p>
+                )}
+
+                {authInfo && (
+                  <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
+                    {authInfo}
                   </p>
                 )}
 
                 <button
                   type="submit"
-                  disabled={
-                    submitting || !selectedService || !isDateOpen || selectedDateSoldOut || !bookingTime
-                  }
-                  className="w-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm"
+                  disabled={authLoading}
+                  className="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-3 rounded-xl text-sm transition flex items-center justify-center gap-2"
                 >
-                  {submitting ? (
+                  {authLoading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      {t.submitting}
+                      {authMode === 'signin' ? t.signingIn : t.signingUp}
                     </>
+                  ) : authMode === 'signin' ? (
+                    t.signInBtn
                   ) : (
-                    <>
-                      <Calendar className="w-4 h-4" />
-                      {t.confirmBooking}
-                      {selectedService ? ` — €${Number(selectedService.price || 0)}` : ''}
-                    </>
+                    t.signUpBtn
                   )}
                 </button>
               </form>
-            )}
-          </div>
-        ) : !session ? (
-          <div className="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-stone-200 p-8">
-            <div className="w-12 h-12 rounded-xl bg-stone-900 text-white flex items-center justify-center mb-4">
-              <Lock className="w-6 h-6" />
             </div>
-            <h2 className="text-xl font-bold text-stone-900">{t.adminLoginTitle}</h2>
-            <p className="text-xs text-stone-500 mt-1 mb-6">{t.adminLoginDesc}</p>
-
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1">{t.email}</label>
-                <input
-                  type="email"
-                  required
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder="admin@glowdesk.eu"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1">{t.password}</label>
-                <input
-                  type="password"
-                  required
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900"
-                />
-              </div>
-
-              {authError && (
-                <p className="text-xs text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
-                  {authError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full bg-stone-900 hover:bg-stone-800 text-white font-semibold py-3 rounded-xl text-sm transition flex items-center justify-center gap-2"
-              >
-                {authLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    {t.signingIn}
-                  </>
-                ) : (
-                  t.signIn
-                )}
-              </button>
-            </form>
           </div>
         ) : (
+          /* =========================================================
+             LOGGED-IN STUDIO OWNER DASHBOARD
+             ========================================================= */
           <div className="space-y-6">
+            {/* Top Session Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-stone-200">
               <div className="flex items-center gap-2 text-xs text-stone-600">
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <strong className="text-stone-900">{displayStudioName}</strong>
+                <span className="text-stone-400">•</span>
                 <span>{session.user.email}</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => {
-                    loadStudioProfile();
-                    loadServices();
-                    fetchBookings();
-                    loadAvailability();
-                  }}
+                  onClick={refreshAllData}
                   className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 transition"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingBookings ? 'animate-spin' : ''}`} />
@@ -1409,13 +1929,56 @@ export default function App() {
               </div>
             </div>
 
+            {/* Exclusive Client Link Share Box */}
+            <div className="bg-gradient-to-r from-rose-600 to-rose-500 rounded-2xl p-5 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1 min-w-0">
+                <h2 className="font-bold text-base flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  {t.shareBoxTitle}
+                </h2>
+                <p className="text-xs text-rose-100">{t.shareBoxDesc}</p>
+                <p className="text-xs font-mono bg-black/20 px-3 py-1.5 rounded-lg truncate mt-2">
+                  {clientShareUrl}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyClientLink}
+                  className="inline-flex items-center gap-1.5 bg-white text-stone-900 hover:bg-rose-50 text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      {t.copiedBtn}
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      {t.copyLinkBtn}
+                    </>
+                  )}
+                </button>
+                <a
+                  href={clientShareUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 bg-rose-700/70 hover:bg-rose-700 text-white border border-white/25 text-xs font-semibold px-3.5 py-2.5 rounded-xl transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  {t.openClientPageBtn}
+                </a>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-stone-200">
                 <div className="flex items-center justify-between text-stone-500 text-xs font-medium">
                   <span>{t.totalRevenue}</span>
-                  <Euro className="w-4 h-4 text-emerald-600" />
+                  <Coins className="w-4 h-4 text-emerald-600" />
                 </div>
-                <p className="text-2xl font-bold text-stone-900 mt-2">€{totalRevenue.toFixed(2)}</p>
+                <p className="text-2xl font-bold text-stone-900 mt-2">{formatMoney(totalRevenue)}</p>
               </div>
 
               <div className="bg-white p-5 rounded-2xl border border-stone-200">
@@ -1435,7 +1998,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Studio Name, Location & Social Links */}
+            {/* Studio Identity, Slug, Currency, Location & Social Links */}
             <div className="bg-white rounded-2xl border border-stone-200 p-6 space-y-5">
               <div>
                 <h3 className="font-bold text-stone-900 text-base flex items-center gap-2">
@@ -1459,6 +2022,37 @@ export default function App() {
                       className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                      {t.slugEditLabel}
+                    </label>
+                    <input
+                      type="text"
+                      value={studioSlug}
+                      onChange={(e) => setStudioSlug(slugify(e.target.value))}
+                      placeholder="bella-lash"
+                      className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700 mb-1">
+                      {t.currencyLabel}
+                    </label>
+                    <select
+                      value={currencyCode}
+                      onChange={(e) => setCurrencyCode(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    >
+                      {Object.values(CURRENCIES).map((curr) => (
+                        <option key={curr.code} value={curr.code}>
+                          {curr.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-stone-700 mb-1">
                       {t.locationTextLabel}
@@ -1573,7 +2167,7 @@ export default function App() {
 
                   <div>
                     <label className="block text-xs font-medium text-stone-700 mb-1">
-                      {t.servicePriceLabel} *
+                      {t.servicePriceLabel} ({currencySymbol}) *
                     </label>
                     <input
                       type="number"
@@ -1602,21 +2196,19 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="flex items-center justify-between text-xs font-medium text-stone-700 mb-1">
-                    <span className="inline-flex items-center gap-1">
-                      <ImageIcon className="w-3.5 h-3.5 text-stone-400" />
-                      {t.servicePhotoLabel}
-                    </span>
-                    <span className="text-[11px] text-stone-400">{t.optionalBadge}</span>
-                  </label>
-                  <input
-                    type="url"
-                    value={servicePhotoInput}
-                    onChange={(e) => setServicePhotoInput(e.target.value)}
-                    placeholder={t.servicePhotoPlaceholder}
-                    className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
+  <label className="flex items-center justify-between text-xs font-medium text-stone-700 mb-1">
+    <span className="inline-flex items-center gap-1">
+      <ImageIcon className="w-3.5 h-3.5 text-stone-400" />
+      {t.servicePhotoLabel}
+    </span>
+    <span className="text-[11px] text-stone-400">{t.optionalBadge}</span>
+  </label>
+  <ProcedurePhotoUpload
+    userId={session?.user?.id}
+    currentUrl={servicePhotoInput}
+    onUploaded={(url) => setServicePhotoInput(url)}
+  />
+</div>
 
                 <div>
                   <label className="block text-xs font-medium text-stone-700 mb-1">
@@ -1677,7 +2269,7 @@ export default function App() {
                           )}
                           <div className="min-w-0">
                             <p className="font-semibold text-stone-900 text-xs truncate">
-                              {service.name} — €{Number(service.price || 0)}
+                              {service.name} — {formatCompactMoney(service.price)}
                             </p>
                             {service.description && (
                               <p className="text-[11px] text-stone-500 mt-0.5 line-clamp-2">
@@ -1836,6 +2428,7 @@ export default function App() {
               )}
             </div>
 
+            {/* Upcoming Appointments */}
             <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
               <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
                 <h3 className="font-bold text-stone-900 text-base">{t.upcomingAppointments}</h3>
@@ -1863,7 +2456,7 @@ export default function App() {
                               {booking.client_name}
                             </span>
                             <span className="text-xs font-semibold bg-rose-50 text-rose-700 px-2.5 py-0.5 rounded-full">
-                              {booking.service_name} (€{booking.price})
+                              {booking.service_name} ({formatCompactMoney(booking.price)})
                             </span>
                           </div>
 
