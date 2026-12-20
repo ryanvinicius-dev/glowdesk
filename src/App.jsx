@@ -552,10 +552,38 @@ export default function App() {
   // Studio Availability State
   const [openDates, setOpenDates] = useState([]);
   const [availableSlots, setAvailableSlots] = useState(DEFAULT_TIME_SLOTS);
+  const [slotsByDate, setSlotsByDate] = useState({});
+  const [editingDate, setEditingDate] = useState('');
   const [newSlotInput, setNewSlotInput] = useState('10:00');
   const [slotError, setSlotError] = useState('');
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [availabilityFeedback, setAvailabilityFeedback] = useState('');
+
+  const getSlotsForDate = (dateKey) => {
+    if (!dateKey) return availableSlots;
+    const customSlots = slotsByDate?.[dateKey];
+    if (Array.isArray(customSlots)) return customSlots;
+    return availableSlots;
+  };
+  const addSlotToDate = (dateKey, slot) => {
+    if (!dateKey) {
+      setAvailableSlots((prev) =>
+        prev.includes(slot) ? prev : [...prev, slot].sort((a, b) => a.localeCompare(b))
+      );
+      return;
+    }
+
+    setSlotsByDate((prev) => {
+      const base = prev && typeof prev === 'object' ? prev : {};
+      const current = Array.isArray(base[dateKey]) ? base[dateKey] : availableSlots;
+      if (current.includes(slot)) return base;
+      const nextSlots = [...current, slot].sort((a, b) => a.localeCompare(b));
+      return {
+        ...base,
+        [dateKey]: nextSlots,
+      };
+    });
+  };
 
   // Client Booking Form State
   const [bookingDate, setBookingDate] = useState('');
@@ -632,7 +660,7 @@ export default function App() {
         .order('created_at', { ascending: true }),
       supabase
         .from('studio_availability')
-        .select('open_dates, time_slots')
+        .select('open_dates, time_slots, slots_by_date')
         .eq('studio_id', targetStudioId)
         .maybeSingle(),
       supabase
@@ -659,9 +687,13 @@ export default function App() {
       setAvailableSlots(
         Array.isArray(availRes.data.time_slots) ? availRes.data.time_slots : DEFAULT_TIME_SLOTS
       );
+      setSlotsByDate(
+        availRes.data.slots_by_date && typeof availRes.data.slots_by_date === "object" ? availRes.data.slots_by_date : {}
+      );
     } else {
       setOpenDates([]);
       setAvailableSlots(DEFAULT_TIME_SLOTS);
+      setSlotsByDate({});
     }
 
     if (!bookingsRes.error && Array.isArray(bookingsRes.data)) {
@@ -804,6 +836,7 @@ export default function App() {
           studio_id: createdProfile.id,
           open_dates: [],
           time_slots: DEFAULT_TIME_SLOTS,
+          slots_by_date: {},
           updated_at: new Date().toISOString()
         });
 
@@ -974,11 +1007,12 @@ export default function App() {
   }, [bookings]);
 
   const isDateSoldOut = (dateKey) => {
-    if (!openDates.includes(dateKey)) return false;
-    if (availableSlots.length === 0) return true;
-    const bookedSet = bookedByDate.get(dateKey) || new Set();
-    return availableSlots.every((slot) => bookedSet.has(slot));
-  };
+  if (!openDates.includes(dateKey)) return false;
+  const slots = getSlotsForDate(dateKey);
+  if (slots.length === 0) return true;
+  const bookedSet = bookedByDate.get(dateKey) || new Set();
+  return slots.every((slot) => bookedSet.has(slot));
+};
 
   const isDateOpen = openDates.includes(bookingDate);
   const selectedDateSoldOut = isDateSoldOut(bookingDate);
@@ -992,10 +1026,11 @@ export default function App() {
       setBookingTime('');
       return;
     }
-    const firstFree = availableSlots.find((slot) => !bookedTimesForDate.has(slot));
-    if (!bookingTime || bookedTimesForDate.has(bookingTime) || !availableSlots.includes(bookingTime)) {
-      setBookingTime(firstFree || '');
-    }
+    const slotsForBookingDate = getSlotsForDate(bookingDate);
+const firstFree = slotsForBookingDate.find((slot) => !bookedTimesForDate.has(slot));
+if (!bookingTime || bookedTimesForDate.has(bookingTime) || !slotsForBookingDate.includes(bookingTime)) {
+  setBookingTime(firstFree || '');
+}
   }, [isDateOpen, selectedDateSoldOut, availableSlots, bookedTimesForDate, bookingTime]);
 
   const monthTitle = useMemo(() => {
@@ -1029,11 +1064,13 @@ export default function App() {
 
   const toggleCalendarDayInAdmin = (dateKey) => {
     setAvailabilityFeedback('');
-    setOpenDates((prev) =>
-      prev.includes(dateKey)
+    setOpenDates((prev) => {
+      const exists = prev.includes(dateKey);
+      setEditingDate(exists ? '' : dateKey);
+      return exists
         ? prev.filter((d) => d !== dateKey)
-        : [...prev, dateKey].sort((a, b) => a.localeCompare(b))
-    );
+        : [...prev, dateKey].sort((a, b) => a.localeCompare(b));
+    });
   };
 
   const handleAddCustomSlot = () => {
@@ -1045,19 +1082,31 @@ export default function App() {
       setSlotError(t.invalidSlotError);
       return;
     }
-
-    if (availableSlots.includes(trimmed)) {
+const targetSlots = getSlotsForDate(editingDate);
+    if (targetSlots.includes(trimmed)) {
       setSlotError(t.duplicateSlotError);
       return;
     }
 
-    setAvailableSlots((prev) => [...prev, trimmed].sort((a, b) => a.localeCompare(b)));
+    addSlotToDate(editingDate, trimmed);
   };
-
   const handleRemoveSlot = (slotToRemove) => {
     setSlotError('');
     setAvailabilityFeedback('');
-    setAvailableSlots((prev) => prev.filter((slot) => slot !== slotToRemove));
+
+    if (!editingDate) {
+      setAvailableSlots((prev) => prev.filter((slot) => slot !== slotToRemove));
+      return;
+    }
+
+    setSlotsByDate((prev) => {
+      const base = prev && typeof prev === 'object' ? prev : {};
+      const current = Array.isArray(base[editingDate]) ? base[editingDate] : availableSlots;
+      return {
+        ...base,
+        [editingDate]: current.filter((slot) => slot !== slotToRemove),
+      };
+    });
   };
 
   const handleSaveAvailability = async () => {
@@ -1071,6 +1120,7 @@ export default function App() {
         studio_id: studioId,
         open_dates: openDates,
         time_slots: availableSlots,
+        slots_by_date: slotsByDate,
         updated_at: new Date().toISOString()
       },
       { onConflict: 'studio_id' }
@@ -1598,7 +1648,7 @@ export default function App() {
                         <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl">
                           {t.daySoldOut}
                         </p>
-                      ) : availableSlots.length === 0 ? (
+                      ): getSlotsForDate(bookingDate).length === 0 ? (
                         <p className="text-xs text-stone-500 bg-stone-50 border border-stone-200 px-3.5 py-2.5 rounded-xl">
                           {t.noSlotsForDay}
                         </p>
@@ -1606,7 +1656,7 @@ export default function App() {
                         <div className="space-y-2">
                           <p className="text-xs font-semibold text-stone-700">{bookingDate}</p>
                           <div className="flex flex-wrap gap-2">
-                            {availableSlots.map((slot) => {
+                            {getSlotsForDate(bookingDate).map((slot) => {
                               const isBooked = bookedTimesForDate.has(slot);
                               const isSelected = bookingTime === slot && !isBooked;
                               return (
@@ -2375,7 +2425,26 @@ export default function App() {
                 </div>
 
                 <div className="space-y-3">
-                  <p className="text-xs font-semibold text-stone-700">{t.openSlots}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-stone-700">{t.openSlots}</p>
+                    <select
+                      value={editingDate}
+                      onChange={(e) => setEditingDate(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-stone-300 text-xs font-semibold text-stone-800 bg-white"
+                    >
+                      <option value="">Padrão (todos os dias)</option>
+                      {openDates.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="text-[11px] text-stone-500">
+                    {editingDate
+                      ? `Editando horários exclusivos de ${editingDate}`
+                      : "Editando horários padrão para dias sem agenda própria"}
+                  </p>
 
                   <div className="flex items-center gap-2">
                     <input
@@ -2401,11 +2470,11 @@ export default function App() {
                   )}
 
                   <div className="flex flex-wrap gap-2">
-                    {availableSlots.map((slot) => (
-                      <span
-                        key={slot}
-                        className="inline-flex items-center gap-1.5 bg-stone-900 text-white px-3 py-1.5 rounded-xl text-xs font-semibold"
-                      >
+  {getSlotsForDate(editingDate).map((slot) => (
+    <span
+      key={slot}
+      className="inline-flex items-center gap-1.5 bg-stone-900 text-white px-3 py-1.5 rounded-xl text-xs font-semibold"
+    >
                         {slot}
                         <button
                           type="button"
